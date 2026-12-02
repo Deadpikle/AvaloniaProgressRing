@@ -53,23 +53,28 @@ jobs:
         run: dotnet build ${{ github.workspace }}/AvaloniaProgressRing/AvaloniaProgressRing.csproj --configuration Release
 
   publish:
+    permissions:
+      id-token: write  # enable GitHub OIDC token issuance for this job
+      contents: read
     name: list on nuget
     runs-on: windows-latest
     needs: build
     if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
     steps:
+      # Get a short-lived NuGet API key, see https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing
+      - name: NuGet login (OIDC → temp API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{secrets.NUGET_USERNAME}}
       - uses: actions/checkout@v7
         
-      - name: Setup dotnet 5-10
+      - name: Setup dotnet 10-11
         uses: actions/setup-dotnet@v6.0.0
         with:
           dotnet-version: | 
-            5.0.x
-            6.0.x
-            7.0.x
-            8.0.x
-            9.0.x
             10.0.x
+            11.0.x
 
       # Required for a specific dotnet version that doesn't come with ubuntu-latest / windows-latest
       # Visit bit.ly/2synnZl to see the list of SDKs that are pre-installed with ubuntu-latest / windows-latest
@@ -89,6 +94,6 @@ jobs:
           # VERSION_REGEX: <Version>(.*)<\/Version> # Regex pattern to extract version info in a capturing group
           TAG_COMMIT: true # Flag to enable / disable git tagging
           # TAG_FORMAT: v* # Format of the git tag, [*] gets replaced with version
-          NUGET_KEY: ${{secrets.NUGET_API_KEY}} # nuget.org API key
+          NUGET_KEY: ${{steps.login.outputs.NUGET_API_KEY}} # nuget.org API key
           PACKAGE_NAME: Deadpikle.AvaloniaProgressRing
           INCLUDE_SYMBOLS: true
